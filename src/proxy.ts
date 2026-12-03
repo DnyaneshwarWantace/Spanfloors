@@ -26,12 +26,16 @@ export function proxy(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").toLowerCase();
 
   // Old blog subdomain → same post on the main site (301 keeps search rankings).
-  // blog.spanfloors.com/<slug>/ → www.spanfloors.com/blog/<slug>/ ; category/tag/author/page archives → /blog/
+  // blog.spanfloors.com/<slug>/ → www.spanfloors.com/blog/<slug>/ ; /category|tag/<slug>/ → /blog/category|tag/<slug>/ ;
+  // other archives (author "admin", paging, feeds) → /blog/
   if (host.startsWith("blog.")) {
     const img = pathname.match(/^\/wp-content\/uploads\/(.+?)\/?$/);
     if (img) return NextResponse.redirect(`${MAIN_ORIGIN}/media/blog/${img[1]}`, 301);
+    // Category and tag archives keep their slug under /blog/ (the new design has a page for each).
     const cat = pathname.match(/^\/category\/([^/]+)/)?.[1];
-    if (cat && BLOG_CATEGORIES[cat]) return NextResponse.redirect(`${MAIN_ORIGIN}/blog/?tag=${encodeURIComponent(BLOG_CATEGORIES[cat])}`, 301);
+    if (cat && BLOG_CATEGORIES[cat]) return NextResponse.redirect(`${MAIN_ORIGIN}/blog/category/${cat}/`, 301);
+    const tag = pathname.match(/^\/tag\/([^/]+)/)?.[1];
+    if (tag && /^[a-z0-9-]+$/.test(tag)) return NextResponse.redirect(`${MAIN_ORIGIN}/blog/tag/${tag}/`, 301);
     const archive = /^\/(category|tag|author|page|feed|wp-content|wp-json|wp-admin)\b/.test(pathname);
     const target = archive || pathname === "/" ? "/blog/" : `/blog${pathname.endsWith("/") ? pathname : `${pathname}/`}`;
     return NextResponse.redirect(`${MAIN_ORIGIN}${target}`, 301);
